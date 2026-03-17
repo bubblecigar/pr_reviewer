@@ -1,7 +1,7 @@
 {
   "name": "planner",
-  "displayName": "Planner",
-  "description": "A VS Code extension scaffold.",
+  "displayName": "PR Review Inbox",
+  "description": "A VS Code review inbox for GitHub pull requests.",
   "version": "0.0.1",
   "publisher": "roywang",
   "license": "MIT",
@@ -12,16 +12,48 @@
     "Other"
   ],
   "activationEvents": [
-    "onCommand:planner.helloWorld"
+    "onView:githubPrInbox",
+    "onCommand:planner.refreshPullRequests",
+    "onCommand:planner.openPullRequest"
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "prReviewInbox",
+          "title": "GitHub PRs",
+          "icon": "media/pull-request.svg"
+        }
+      ]
+    },
+    "views": {
+      "prReviewInbox": [
+        {
+          "id": "githubPrInbox",
+          "name": "Review Inbox"
+        }
+      ]
+    },
     "commands": [
       {
-        "command": "planner.helloWorld",
-        "title": "Planner: Hello World"
+        "command": "planner.refreshPullRequests",
+        "title": "PR Review Inbox: Refresh"
+      },
+      {
+        "command": "planner.openPullRequest",
+        "title": "PR Review Inbox: Open Pull Request"
       }
-    ]
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "planner.refreshPullRequests",
+          "when": "view == githubPrInbox",
+          "group": "navigation"
+        }
+      ]
+    }
   },
   "scripts": {
     "build": "tsc -p ./",
