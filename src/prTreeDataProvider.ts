@@ -129,51 +129,7 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
   }
 
   private getRootNodes(): TreeNode[] {
-    return [
-      this.createPlaceholderGroup(
-        "needs-review",
-        "Needs Review",
-        "Future-ready",
-        "search"
-      ),
-      this.createPlaceholderGroup(
-        "assigned-to-me",
-        "Assigned to Me",
-        "Future-ready",
-        "account"
-      ),
-      this.createCurrentRepoGroup(),
-      this.createPlaceholderGroup(
-        "others",
-        "Others",
-        "Future-ready",
-        "inbox"
-      )
-    ];
-  }
-
-  private createPlaceholderGroup(
-    id: string,
-    label: string,
-    description: string,
-    iconId: string
-  ): GroupNode {
-    return {
-      kind: "group",
-      id,
-      label,
-      description,
-      icon: new vscode.ThemeIcon(iconId),
-      collapsibleState: vscode.TreeItemCollapsibleState.Expanded,
-      contextValue: "group",
-      children: [
-        {
-          kind: "message",
-          id: `${id}-coming-soon`,
-          label: "Coming soon"
-        }
-      ]
-    };
+    return [this.createCurrentRepoGroup()];
   }
 
   private createCurrentRepoGroup(): GroupNode {
