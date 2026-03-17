@@ -34,6 +34,10 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("planner.clearAuthorFilter", async () => {
       provider.clearAuthorFilter();
     }),
+    vscode.commands.registerCommand("planner.signInToGitHub", async () => {
+      await vscode.authentication.getSession("github", ["repo"], { createIfNone: true });
+      await provider.refresh();
+    }),
     vscode.commands.registerCommand("planner.openPullRequestOnGitHub", async (value: unknown) => {
       const selection = getPullRequestSelection(value);
       if (!selection) {
@@ -64,10 +68,6 @@ export function activate(context: vscode.ExtensionContext): void {
 
       const jiraUrl = `${baseUrl.replace(/\/$/, "")}/browse/${ticketId}`;
       await vscode.env.openExternal(vscode.Uri.parse(jiraUrl));
-    }),
-    vscode.commands.registerCommand("planner.signInToGitHub", async () => {
-      await vscode.authentication.getSession("github", ["repo"], { createIfNone: true });
-      await provider.refresh();
     }),
     vscode.commands.registerCommand("planner.showPullRequestDetails", async (value: unknown) => {
       const selection = getPullRequestSelection(value);
