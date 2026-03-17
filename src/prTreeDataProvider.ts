@@ -36,6 +36,7 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
 
   private repo?: GitHubRepo;
   private repoPullRequests: PullRequestSummary[] = [];
+  private authorFilter?: string;
   private loading = false;
   private errorMessage?: string;
 
@@ -67,6 +68,21 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
       this.loading = false;
       this.onDidChangeTreeDataEmitter.fire(undefined);
     }
+  }
+
+  getAvailableAuthors(): string[] {
+    return [...new Set(this.repoPullRequests.map((pullRequest) => pullRequest.author))].sort((left, right) =>
+      left.localeCompare(right)
+    );
+  }
+
+  setAuthorFilter(author?: string): void {
+    this.authorFilter = author;
+    this.onDidChangeTreeDataEmitter.fire(undefined);
+  }
+
+  clearAuthorFilter(): void {
+    this.setAuthorFilter(undefined);
   }
 
   getTreeItem(element: TreeNode): vscode.TreeItem {
@@ -134,6 +150,7 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
 
   private createCurrentRepoGroup(): GroupNode {
     const children: TreeNode[] = [];
+    const visiblePullRequests = this.getVisiblePullRequests();
 
     if (this.loading) {
       children.push({
@@ -153,9 +170,15 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
         id: "current-repo-empty",
         label: "No open pull requests"
       });
+    } else if (visiblePullRequests.length === 0) {
+      children.push({
+        kind: "message",
+        id: "current-repo-filter-empty",
+        label: "No pull requests match the current author filter"
+      });
     } else {
       children.push(
-        ...this.repoPullRequests.map((pullRequest) => ({
+        ...visiblePullRequests.map((pullRequest) => ({
           kind: "pr" as const,
           id: `pr-${pullRequest.number}`,
           pullRequest
@@ -163,18 +186,35 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
       );
     }
 
-    const description = this.repo ? `${this.repo.owner}/${this.repo.name}` : "Current repo";
+    const descriptionParts: string[] = [];
+    if (this.repo) {
+      descriptionParts.push(`${this.repo.owner}/${this.repo.name}`);
+    } else {
+      descriptionParts.push("Current repo");
+    }
+
+    if (this.authorFilter) {
+      descriptionParts.push(`author: ${this.authorFilter}`);
+    }
 
     return {
       kind: "group",
       id: "from-current-repo",
       label: "From Current Repo",
-      description,
+      description: descriptionParts.join(" • "),
       icon: new vscode.ThemeIcon("repo"),
       collapsibleState: vscode.TreeItemCollapsibleState.Expanded,
       contextValue: "group",
       children
     };
+  }
+
+  private getVisiblePullRequests(): PullRequestSummary[] {
+    if (!this.authorFilter) {
+      return this.repoPullRequests;
+    }
+
+    return this.repoPullRequests.filter((pullRequest) => pullRequest.author === this.authorFilter);
   }
 }
 

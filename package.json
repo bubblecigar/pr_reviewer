@@ -15,6 +15,8 @@
     "onView:githubPrInbox",
     "onView:githubPrDetails",
     "onCommand:planner.refreshPullRequests",
+    "onCommand:planner.filterByAuthor",
+    "onCommand:planner.clearAuthorFilter",
     "onCommand:planner.showPullRequestDetails"
   ],
   "main": "./dist/extension.js",
@@ -44,7 +46,18 @@
     "commands": [
       {
         "command": "planner.refreshPullRequests",
+        "icon": "$(refresh)",
         "title": "PR Review Inbox: Refresh"
+      },
+      {
+        "command": "planner.filterByAuthor",
+        "icon": "$(filter)",
+        "title": "PR Review Inbox: Filter By Author"
+      },
+      {
+        "command": "planner.clearAuthorFilter",
+        "icon": "$(clear-all)",
+        "title": "PR Review Inbox: Clear Author Filter"
       },
       {
         "command": "planner.showPullRequestDetails",
@@ -55,6 +68,16 @@
       "view/title": [
         {
           "command": "planner.refreshPullRequests",
+          "when": "view == githubPrInbox",
+          "group": "navigation"
+        },
+        {
+          "command": "planner.filterByAuthor",
+          "when": "view == githubPrInbox",
+          "group": "navigation"
+        },
+        {
+          "command": "planner.clearAuthorFilter",
           "when": "view == githubPrInbox",
           "group": "navigation"
         }

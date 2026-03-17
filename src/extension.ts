@@ -13,6 +13,26 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("planner.refreshPullRequests", async () => {
       await provider.refresh();
     }),
+    vscode.commands.registerCommand("planner.filterByAuthor", async () => {
+      const authors = provider.getAvailableAuthors();
+      if (authors.length === 0) {
+        void vscode.window.showInformationMessage("No authors are available to filter yet.");
+        return;
+      }
+
+      const selection = await vscode.window.showQuickPick(authors, {
+        placeHolder: "Filter pull requests by author"
+      });
+
+      if (!selection) {
+        return;
+      }
+
+      provider.setAuthorFilter(selection);
+    }),
+    vscode.commands.registerCommand("planner.clearAuthorFilter", async () => {
+      provider.clearAuthorFilter();
+    }),
     vscode.commands.registerCommand("planner.signInToGitHub", async () => {
       await vscode.authentication.getSession("github", ["repo"], { createIfNone: true });
       await provider.refresh();
