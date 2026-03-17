@@ -68,7 +68,7 @@
       },
       {
         "command": "planner.filterByAuthor",
-        "icon": "$(filter)",
+        "icon": "$(person)",
         "title": "PR Review Inbox: Filter By Author"
       },
       {
