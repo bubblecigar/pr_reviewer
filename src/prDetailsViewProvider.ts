@@ -46,12 +46,7 @@ function renderPullRequestHtml(pullRequest: PullRequestSummary): string {
   const status = pullRequest.isDraft ? "Draft" : "Ready for review";
   const body = pullRequest.body?.trim() ? escapeHtml(pullRequest.body) : "<em>No description provided.</em>";
   const ticketId = extractTicketId(pullRequest.title);
-  const ticketLink = ticketId ? getJiraTicketLink(ticketId) : undefined;
-  const ticketMarkup = ticketId
-    ? ticketLink
-      ? `<p class="link-row"><a href="${escapeHtml(ticketLink)}">Open Jira ticket</a></p>`
-      : `<p class="meta-line">${escapeHtml(ticketId)}</p>`
-    : "";
+  const ticketMarkup = ticketId ? `<p class="meta-line">${escapeHtml(ticketId)}</p>` : "";
 
   return renderDocument(`
     <article class="panel">
@@ -63,9 +58,6 @@ function renderPullRequestHtml(pullRequest: PullRequestSummary): string {
           <span>Updated ${escapeHtml(formatDateTime(pullRequest.updatedAt))}</span>
         </div>
         ${ticketMarkup}
-        <p class="link-row">
-          <a href="${escapeHtml(pullRequest.url)}">Open on GitHub</a>
-        </p>
       </header>
       <section class="body">
         ${body.replace(/\n/g, "<br>")}
@@ -124,19 +116,6 @@ function renderDocument(content: string): string {
         color: var(--vscode-descriptionForeground);
       }
 
-      .link-row {
-        margin: 0;
-      }
-
-      a {
-        color: var(--vscode-textLink-foreground);
-        text-decoration: none;
-      }
-
-      a:hover {
-        text-decoration: underline;
-      }
-
       .body {
         border-top: 1px solid var(--vscode-panel-border);
         padding-top: 12px;
@@ -171,13 +150,4 @@ function escapeHtml(value: string): string {
 function extractTicketId(title: string): string | undefined {
   const match = /\b([A-Z][A-Z0-9]+-\d+)\b/.exec(title);
   return match?.[1];
-}
-
-function getJiraTicketLink(ticketId: string): string | undefined {
-  const baseUrl = vscode.workspace.getConfiguration("planner").get<string>("jiraBaseUrl")?.trim();
-  if (!baseUrl) {
-    return undefined;
-  }
-
-  return `${baseUrl.replace(/\/$/, "")}/browse/${ticketId}`;
 }

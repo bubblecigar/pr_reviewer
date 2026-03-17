@@ -34,6 +34,37 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("planner.clearAuthorFilter", async () => {
       provider.clearAuthorFilter();
     }),
+    vscode.commands.registerCommand("planner.openPullRequestOnGitHub", async (value: unknown) => {
+      const selection = getPullRequestSelection(value);
+      if (!selection) {
+        void vscode.window.showErrorMessage("Unable to resolve the selected pull request.");
+        return;
+      }
+
+      await vscode.env.openExternal(vscode.Uri.parse(selection.pullRequest.url));
+    }),
+    vscode.commands.registerCommand("planner.openJiraTicket", async (value: unknown) => {
+      const selection = getPullRequestSelection(value);
+      if (!selection) {
+        void vscode.window.showErrorMessage("Unable to resolve the selected pull request.");
+        return;
+      }
+
+      const ticketId = extractTicketId(selection.pullRequest.title);
+      if (!ticketId) {
+        void vscode.window.showInformationMessage("No Jira ticket was found in this pull request title.");
+        return;
+      }
+
+      const baseUrl = vscode.workspace.getConfiguration("planner").get<string>("jiraBaseUrl")?.trim();
+      if (!baseUrl) {
+        void vscode.window.showInformationMessage("planner.jiraBaseUrl is not configured.");
+        return;
+      }
+
+      const jiraUrl = `${baseUrl.replace(/\/$/, "")}/browse/${ticketId}`;
+      await vscode.env.openExternal(vscode.Uri.parse(jiraUrl));
+    }),
     vscode.commands.registerCommand("planner.signInToGitHub", async () => {
       await vscode.authentication.getSession("github", ["repo"], { createIfNone: true });
       await provider.refresh();
@@ -119,4 +150,9 @@ function getPullRequestSelection(value: unknown): { pullRequest: PullRequestSumm
   }
 
   return undefined;
+}
+
+function extractTicketId(title: string): string | undefined {
+  const match = /\b([A-Z][A-Z0-9]+-\d+)\b/.exec(title);
+  return match?.[1];
 }

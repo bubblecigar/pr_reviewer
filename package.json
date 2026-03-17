@@ -21,6 +21,8 @@
     "onCommand:planner.refreshPullRequests",
     "onCommand:planner.filterByAuthor",
     "onCommand:planner.clearAuthorFilter",
+    "onCommand:planner.openPullRequestOnGitHub",
+    "onCommand:planner.openJiraTicket",
     "onCommand:planner.checkoutPullRequestBranch",
     "onCommand:planner.showPullRequestDetails"
   ],
@@ -75,6 +77,16 @@
         "title": "PR Review Inbox: Clear Author Filter"
       },
       {
+        "command": "planner.openPullRequestOnGitHub",
+        "icon": "$(github)",
+        "title": "PR Review Inbox: Open Pull Request on GitHub"
+      },
+      {
+        "command": "planner.openJiraTicket",
+        "icon": "$(briefcase)",
+        "title": "PR Review Inbox: Open Jira Ticket"
+      },
+      {
         "command": "planner.showPullRequestDetails",
         "title": "PR Review Inbox: Show Pull Request Details"
       },
@@ -87,9 +99,19 @@
     "menus": {
       "view/item/context": [
         {
+          "command": "planner.openPullRequestOnGitHub",
+          "when": "view == githubPrInbox && viewItem == pullRequest",
+          "group": "inline@1"
+        },
+        {
+          "command": "planner.openJiraTicket",
+          "when": "view == githubPrInbox && viewItem == pullRequest",
+          "group": "inline@2"
+        },
+        {
           "command": "planner.checkoutPullRequestBranch",
           "when": "view == githubPrInbox && viewItem == pullRequest",
-          "group": "inline"
+          "group": "inline@3"
         }
       ],
       "view/title": [
