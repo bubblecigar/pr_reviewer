@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { PullRequestSummary } from "./github";
+import { checkoutPullRequestBranch } from "./git";
 import { PullRequestTreeDataProvider } from "./prTreeDataProvider";
 import { PullRequestDetailsViewProvider } from "./prDetailsViewProvider";
 
@@ -40,6 +41,45 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("planner.showPullRequestDetails", async (pullRequest: PullRequestSummary) => {
       detailsProvider.showPullRequest(pullRequest);
     }),
+    vscode.commands.registerCommand("planner.checkoutPullRequestBranch", async (value: unknown) => {
+      const pullRequest = getPullRequestSummary(value);
+      if (!pullRequest) {
+        void vscode.window.showErrorMessage("Unable to resolve the selected pull request.");
+        return;
+      }
+
+      const repo = provider.getCurrentRepo();
+      if (!repo) {
+        void vscode.window.showErrorMessage("No GitHub repository is available for checkout.");
+        return;
+      }
+
+      const confirmation = await vscode.window.showWarningMessage(
+        `Fetch and checkout PR #${pullRequest.number} as a local branch in ${repo.name}?`,
+        { modal: true },
+        "Checkout PR"
+      );
+
+      if (confirmation !== "Checkout PR") {
+        return;
+      }
+
+      try {
+        const branchName = await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: `Checking out PR #${pullRequest.number}`,
+            cancellable: false
+          },
+          async () => checkoutPullRequestBranch(repo, pullRequest.number)
+        );
+
+        void vscode.window.showInformationMessage(`Checked out ${branchName}.`);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Failed to checkout pull request branch.";
+        void vscode.window.showErrorMessage(message);
+      }
+    }),
     provider.onDidReceiveError(async (error) => {
       if (!error.shouldPromptForAuth) {
         return;
@@ -61,3 +101,16 @@ export function activate(context: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {}
+
+function getPullRequestSummary(value: unknown): PullRequestSummary | undefined {
+  if (!value || typeof value !== "object") {
+    return undefined;
+  }
+
+  if ("pullRequest" in value) {
+    const node = value as { pullRequest?: PullRequestSummary };
+    return node.pullRequest;
+  }
+
+  return value as PullRequestSummary;
+}

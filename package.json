@@ -17,6 +17,7 @@
     "onCommand:planner.refreshPullRequests",
     "onCommand:planner.filterByAuthor",
     "onCommand:planner.clearAuthorFilter",
+    "onCommand:planner.checkoutPullRequestBranch",
     "onCommand:planner.showPullRequestDetails"
   ],
   "main": "./dist/extension.js",
@@ -62,9 +63,21 @@
       {
         "command": "planner.showPullRequestDetails",
         "title": "PR Review Inbox: Show Pull Request Details"
+      },
+      {
+        "command": "planner.checkoutPullRequestBranch",
+        "icon": "$(git-branch)",
+        "title": "PR Review Inbox: Checkout Pull Request Branch"
       }
     ],
     "menus": {
+      "view/item/context": [
+        {
+          "command": "planner.checkoutPullRequestBranch",
+          "when": "view == githubPrInbox && viewItem == pullRequest",
+          "group": "inline"
+        }
+      ],
       "view/title": [
         {
           "command": "planner.refreshPullRequests",

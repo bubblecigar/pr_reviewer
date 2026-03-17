@@ -85,6 +85,10 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
     this.setAuthorFilter(undefined);
   }
 
+  getCurrentRepo(): GitHubRepo | undefined {
+    return this.repo;
+  }
+
   getTreeItem(element: TreeNode): vscode.TreeItem {
     if (element.kind === "group") {
       const item = new vscode.TreeItem(element.label, element.collapsibleState);

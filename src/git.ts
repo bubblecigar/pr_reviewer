@@ -4,6 +4,13 @@ import { execFile } from "node:child_process";
 export interface GitHubRepo {
   owner: string;
   name: string;
+  remoteName: string;
+  workspacePath: string;
+}
+
+interface ParsedGitHubRepo {
+  owner: string;
+  name: string;
 }
 
 export async function detectCurrentGitHubRepo(): Promise<GitHubRepo | undefined> {
@@ -17,7 +24,16 @@ export async function detectCurrentGitHubRepo(): Promise<GitHubRepo | undefined>
     return undefined;
   }
 
-  return parseGitHubRepo(remoteUrl);
+  const repo = parseGitHubRepo(remoteUrl.url);
+  if (!repo) {
+    return undefined;
+  }
+
+  return {
+    ...repo,
+    remoteName: remoteUrl.remoteName,
+    workspacePath: folder.uri.fsPath
+  };
 }
 
 function getPrimaryWorkspaceFolder(): vscode.WorkspaceFolder | undefined {
@@ -32,17 +48,35 @@ function getPrimaryWorkspaceFolder(): vscode.WorkspaceFolder | undefined {
   return vscode.workspace.workspaceFolders?.[0];
 }
 
-async function getRemoteUrl(cwd: string): Promise<string | undefined> {
+async function getRemoteUrl(cwd: string): Promise<{ remoteName: string; url: string } | undefined> {
   const remotes = ["origin", "upstream"];
 
   for (const remote of remotes) {
     const result = await runGit(["remote", "get-url", remote], cwd);
     if (result) {
-      return result;
+      return {
+        remoteName: remote,
+        url: result
+      };
     }
   }
 
   return undefined;
+}
+
+export async function checkoutPullRequestBranch(repo: GitHubRepo, pullRequestNumber: number): Promise<string> {
+  const localBranchName = `pr-${pullRequestNumber}`;
+
+  await runGitOrThrow(
+    ["fetch", repo.remoteName, `pull/${pullRequestNumber}/head`],
+    repo.workspacePath
+  );
+  await runGitOrThrow(
+    ["checkout", "-B", localBranchName, "FETCH_HEAD"],
+    repo.workspacePath
+  );
+
+  return localBranchName;
 }
 
 async function runGit(args: string[], cwd: string): Promise<string | undefined> {
@@ -59,7 +93,21 @@ async function runGit(args: string[], cwd: string): Promise<string | undefined> 
   });
 }
 
-function parseGitHubRepo(remoteUrl: string): GitHubRepo | undefined {
+async function runGitOrThrow(args: string[], cwd: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile("git", args, { cwd }, (error, stdout, stderr) => {
+      if (error) {
+        const details = stderr.trim() || stdout.trim() || error.message;
+        reject(new Error(details));
+        return;
+      }
+
+      resolve(stdout.trim());
+    });
+  });
+}
+
+function parseGitHubRepo(remoteUrl: string): ParsedGitHubRepo | undefined {
   const sshMatch = /^git@github\.com:(.+?)\/(.+?)(?:\.git)?$/i.exec(remoteUrl);
   if (sshMatch) {
     return {
