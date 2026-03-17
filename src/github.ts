@@ -9,6 +9,7 @@ export interface PullRequestSummary {
   author: string;
   updatedAt: string;
   isDraft: boolean;
+  body?: string;
 }
 
 interface GitHubPullRequestApiResponse {
@@ -16,6 +17,7 @@ interface GitHubPullRequestApiResponse {
   title: string;
   html_url: string;
   draft: boolean;
+  body: string | null;
   updated_at: string;
   user: {
     login: string;
@@ -50,7 +52,8 @@ export async function fetchOpenPullRequests(repo: GitHubRepo): Promise<PullReque
     url: pullRequest.html_url,
     author: pullRequest.user.login,
     updatedAt: pullRequest.updated_at,
-    isDraft: pullRequest.draft
+    isDraft: pullRequest.draft,
+    body: pullRequest.body ?? undefined
   }));
 }
 

@@ -13,8 +13,9 @@
   ],
   "activationEvents": [
     "onView:githubPrInbox",
+    "onView:githubPrDetails",
     "onCommand:planner.refreshPullRequests",
-    "onCommand:planner.openPullRequest"
+    "onCommand:planner.showPullRequestDetails"
   ],
   "main": "./dist/extension.js",
   "contributes": {
@@ -32,6 +33,11 @@
         {
           "id": "githubPrInbox",
           "name": "Review Inbox"
+        },
+        {
+          "type": "webview",
+          "id": "githubPrDetails",
+          "name": "PR Description"
         }
       ]
     },
@@ -41,8 +47,8 @@
         "title": "PR Review Inbox: Refresh"
       },
       {
-        "command": "planner.openPullRequest",
-        "title": "PR Review Inbox: Open Pull Request"
+        "command": "planner.showPullRequestDetails",
+        "title": "PR Review Inbox: Show Pull Request Details"
       }
     ],
     "menus": {

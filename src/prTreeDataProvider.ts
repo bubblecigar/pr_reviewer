@@ -107,9 +107,9 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
       ].join("\n")
     );
     item.command = {
-      command: "planner.openPullRequest",
-      title: "Open Pull Request",
-      arguments: [pullRequest.url]
+      command: "planner.showPullRequestDetails",
+      title: "Show Pull Request Details",
+      arguments: [pullRequest]
     };
     item.iconPath = new vscode.ThemeIcon(pullRequest.isDraft ? "git-pull-request-draft" : "git-pull-request");
     item.contextValue = "pullRequest";

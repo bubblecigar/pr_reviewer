@@ -1,12 +1,15 @@
 import * as vscode from "vscode";
-import { GitHubRequestError } from "./github";
+import { PullRequestSummary } from "./github";
 import { PullRequestTreeDataProvider } from "./prTreeDataProvider";
+import { PullRequestDetailsViewProvider } from "./prDetailsViewProvider";
 
 export function activate(context: vscode.ExtensionContext): void {
   const provider = new PullRequestTreeDataProvider();
+  const detailsProvider = new PullRequestDetailsViewProvider();
 
   context.subscriptions.push(
     vscode.window.registerTreeDataProvider("githubPrInbox", provider),
+    vscode.window.registerWebviewViewProvider("githubPrDetails", detailsProvider),
     vscode.commands.registerCommand("planner.refreshPullRequests", async () => {
       await provider.refresh();
     }),
@@ -14,8 +17,8 @@ export function activate(context: vscode.ExtensionContext): void {
       await vscode.authentication.getSession("github", ["repo"], { createIfNone: true });
       await provider.refresh();
     }),
-    vscode.commands.registerCommand("planner.openPullRequest", async (url: string) => {
-      await vscode.env.openExternal(vscode.Uri.parse(url));
+    vscode.commands.registerCommand("planner.showPullRequestDetails", async (pullRequest: PullRequestSummary) => {
+      detailsProvider.showPullRequest(pullRequest);
     }),
     provider.onDidReceiveError(async (error) => {
       if (!error.shouldPromptForAuth) {
@@ -33,6 +36,7 @@ export function activate(context: vscode.ExtensionContext): void {
     })
   );
 
+  detailsProvider.clear();
   void provider.refresh();
 }
 
