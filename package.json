@@ -26,6 +26,16 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "configuration": {
+      "title": "PR Review Inbox",
+      "properties": {
+        "planner.jiraBaseUrl": {
+          "type": "string",
+          "default": "https://vyond.atlassian.net",
+          "description": "Base Jira URL used to build ticket links in the PR description panel, for example https://your-company.atlassian.net."
+        }
+      }
+    },
     "viewsContainers": {
       "activitybar": [
         {

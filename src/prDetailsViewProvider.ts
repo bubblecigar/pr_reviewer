@@ -45,6 +45,13 @@ function renderEmptyStateHtml(): string {
 function renderPullRequestHtml(pullRequest: PullRequestSummary): string {
   const status = pullRequest.isDraft ? "Draft" : "Ready for review";
   const body = pullRequest.body?.trim() ? escapeHtml(pullRequest.body) : "<em>No description provided.</em>";
+  const ticketId = extractTicketId(pullRequest.title);
+  const ticketLink = ticketId ? getJiraTicketLink(ticketId) : undefined;
+  const ticketMarkup = ticketId
+    ? ticketLink
+      ? `<p class="link-row"><a href="${escapeHtml(ticketLink)}">Open Jira ticket</a></p>`
+      : `<p class="meta-line">${escapeHtml(ticketId)}</p>`
+    : "";
 
   return renderDocument(`
     <article class="panel">
@@ -55,6 +62,7 @@ function renderPullRequestHtml(pullRequest: PullRequestSummary): string {
           <span>${escapeHtml(pullRequest.author)}</span>
           <span>Updated ${escapeHtml(formatDateTime(pullRequest.updatedAt))}</span>
         </div>
+        ${ticketMarkup}
         <p class="link-row">
           <a href="${escapeHtml(pullRequest.url)}">Open on GitHub</a>
         </p>
@@ -112,6 +120,10 @@ function renderDocument(content: string): string {
         color: var(--vscode-descriptionForeground);
       }
 
+      .meta-line {
+        color: var(--vscode-descriptionForeground);
+      }
+
       .link-row {
         margin: 0;
       }
@@ -154,4 +166,18 @@ function escapeHtml(value: string): string {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
+}
+
+function extractTicketId(title: string): string | undefined {
+  const match = /\b([A-Z][A-Z0-9]+-\d+)\b/.exec(title);
+  return match?.[1];
+}
+
+function getJiraTicketLink(ticketId: string): string | undefined {
+  const baseUrl = vscode.workspace.getConfiguration("planner").get<string>("jiraBaseUrl")?.trim();
+  if (!baseUrl) {
+    return undefined;
+  }
+
+  return `${baseUrl.replace(/\/$/, "")}/browse/${ticketId}`;
 }
