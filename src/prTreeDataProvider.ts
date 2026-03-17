@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { fetchOpenPullRequests, GitHubRequestError, PullRequestSummary } from "./github";
-import { detectCurrentGitHubRepo, GitHubRepo } from "./git";
+import { detectWorkspaceGitHubRepos, GitHubRepo } from "./git";
 
 type TreeNode = GroupNode | PullRequestNode | MessageNode;
 
@@ -18,6 +18,7 @@ interface GroupNode {
 interface PullRequestNode {
   kind: "pr";
   id: string;
+  repo: GitHubRepo;
   pullRequest: PullRequestSummary;
 }
 
@@ -34,8 +35,7 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
   readonly onDidChangeTreeData = this.onDidChangeTreeDataEmitter.event;
   readonly onDidReceiveError = this.onDidReceiveErrorEmitter.event;
 
-  private repo?: GitHubRepo;
-  private repoPullRequests: PullRequestSummary[] = [];
+  private repoStates: RepoState[] = [];
   private authorFilter?: string;
   private loading = false;
   private errorMessage?: string;
@@ -46,20 +46,40 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
     this.onDidChangeTreeDataEmitter.fire(undefined);
 
     try {
-      this.repo = await detectCurrentGitHubRepo();
-
-      if (!this.repo) {
-        this.repoPullRequests = [];
-        this.errorMessage = "No GitHub remote found for the current workspace.";
+      const repos = await detectWorkspaceGitHubRepos();
+      if (repos.length === 0) {
+        this.repoStates = [];
+        this.errorMessage = "No GitHub remote found in the current workspace.";
         return;
       }
 
-      const pullRequests = await fetchOpenPullRequests(this.repo);
-      this.repoPullRequests = [...pullRequests].sort((left, right) => {
-        return Date.parse(right.updatedAt) - Date.parse(left.updatedAt);
-      });
+      const repoStates = await Promise.all(
+        repos.map(async (repo) => {
+          try {
+            const pullRequests = await fetchOpenPullRequests(repo);
+            return {
+              repo,
+              pullRequests: [...pullRequests].sort((left, right) => {
+                return Date.parse(right.updatedAt) - Date.parse(left.updatedAt);
+              })
+            };
+          } catch (error) {
+            if (error instanceof GitHubRequestError) {
+              this.onDidReceiveErrorEmitter.fire(error);
+            }
+
+            return {
+              repo,
+              pullRequests: [],
+              errorMessage: error instanceof Error ? error.message : "Failed to load pull requests."
+            };
+          }
+        })
+      );
+
+      this.repoStates = repoStates;
     } catch (error) {
-      this.repoPullRequests = [];
+      this.repoStates = [];
       this.errorMessage = error instanceof Error ? error.message : "Failed to load pull requests.";
       if (error instanceof GitHubRequestError) {
         this.onDidReceiveErrorEmitter.fire(error);
@@ -71,7 +91,7 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
   }
 
   getAvailableAuthors(): string[] {
-    return [...new Set(this.repoPullRequests.map((pullRequest) => pullRequest.author))].sort((left, right) =>
+    return [...new Set(this.repoStates.flatMap((repoState) => repoState.pullRequests.map((pullRequest) => pullRequest.author)))].sort((left, right) =>
       left.localeCompare(right)
     );
   }
@@ -83,10 +103,6 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
 
   clearAuthorFilter(): void {
     this.setAuthorFilter(undefined);
-  }
-
-  getCurrentRepo(): GitHubRepo | undefined {
-    return this.repo;
   }
 
   getTreeItem(element: TreeNode): vscode.TreeItem {
@@ -129,7 +145,7 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
     item.command = {
       command: "planner.showPullRequestDetails",
       title: "Show Pull Request Details",
-      arguments: [pullRequest]
+      arguments: [element]
     };
     item.iconPath = new vscode.ThemeIcon(pullRequest.isDraft ? "git-pull-request-draft" : "git-pull-request");
     item.contextValue = "pullRequest";
@@ -149,53 +165,62 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
   }
 
   private getRootNodes(): TreeNode[] {
-    return [this.createCurrentRepoGroup()];
+    if (this.loading) {
+      return [
+        this.createMessageGroup("workspace-loading", "Loading repositories...", "Workspace")
+      ];
+    }
+
+    if (this.errorMessage) {
+      return [
+        this.createMessageGroup("workspace-error", this.errorMessage, "Workspace")
+      ];
+    }
+
+    if (this.repoStates.length === 0) {
+      return [
+        this.createMessageGroup("workspace-empty", "No GitHub repositories found", "Workspace")
+      ];
+    }
+
+    return this.repoStates.map((repoState) => this.createRepoGroup(repoState));
   }
 
-  private createCurrentRepoGroup(): GroupNode {
+  private createRepoGroup(repoState: RepoState): GroupNode {
     const children: TreeNode[] = [];
-    const visiblePullRequests = this.getVisiblePullRequests();
+    const visiblePullRequests = this.getVisiblePullRequests(repoState);
 
-    if (this.loading) {
+    if (repoState.errorMessage) {
       children.push({
         kind: "message",
-        id: "current-repo-loading",
-        label: "Loading pull requests..."
+        id: `${repoState.repo.workspacePath}-error`,
+        label: repoState.errorMessage
       });
-    } else if (this.errorMessage) {
+    } else if (repoState.pullRequests.length === 0) {
       children.push({
         kind: "message",
-        id: "current-repo-error",
-        label: this.errorMessage
-      });
-    } else if (this.repoPullRequests.length === 0) {
-      children.push({
-        kind: "message",
-        id: "current-repo-empty",
+        id: `${repoState.repo.workspacePath}-empty`,
         label: "No open pull requests"
       });
     } else if (visiblePullRequests.length === 0) {
       children.push({
         kind: "message",
-        id: "current-repo-filter-empty",
+        id: `${repoState.repo.workspacePath}-filter-empty`,
         label: "No pull requests match the current author filter"
       });
     } else {
       children.push(
         ...visiblePullRequests.map((pullRequest) => ({
           kind: "pr" as const,
-          id: `pr-${pullRequest.number}`,
+          id: `${repoState.repo.workspacePath}-pr-${pullRequest.number}`,
+          repo: repoState.repo,
           pullRequest
         }))
       );
     }
 
     const descriptionParts: string[] = [];
-    if (this.repo) {
-      descriptionParts.push(`${this.repo.owner}/${this.repo.name}`);
-    } else {
-      descriptionParts.push("Current repo");
-    }
+    descriptionParts.push(`${repoState.repo.owner}/${repoState.repo.name}`);
 
     if (this.authorFilter) {
       descriptionParts.push(`author: ${this.authorFilter}`);
@@ -203,8 +228,8 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
 
     return {
       kind: "group",
-      id: "from-current-repo",
-      label: "From Current Repo",
+      id: repoState.repo.workspacePath,
+      label: repoState.repo.name,
       description: descriptionParts.join(" • "),
       icon: new vscode.ThemeIcon("repo"),
       collapsibleState: vscode.TreeItemCollapsibleState.Expanded,
@@ -213,13 +238,38 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
     };
   }
 
-  private getVisiblePullRequests(): PullRequestSummary[] {
+  private createMessageGroup(id: string, label: string, description: string): GroupNode {
+    return {
+      kind: "group",
+      id,
+      label,
+      description,
+      icon: new vscode.ThemeIcon("repo"),
+      collapsibleState: vscode.TreeItemCollapsibleState.Expanded,
+      contextValue: "group",
+      children: [
+        {
+          kind: "message",
+          id: `${id}-message`,
+          label
+        }
+      ]
+    };
+  }
+
+  private getVisiblePullRequests(repoState: RepoState): PullRequestSummary[] {
     if (!this.authorFilter) {
-      return this.repoPullRequests;
+      return repoState.pullRequests;
     }
 
-    return this.repoPullRequests.filter((pullRequest) => pullRequest.author === this.authorFilter);
+    return repoState.pullRequests.filter((pullRequest) => pullRequest.author === this.authorFilter);
   }
+}
+
+interface RepoState {
+  repo: GitHubRepo;
+  pullRequests: PullRequestSummary[];
+  errorMessage?: string;
 }
 
 function formatRelativeTime(value: string): string {

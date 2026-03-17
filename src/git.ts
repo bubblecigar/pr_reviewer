@@ -19,21 +19,16 @@ export async function detectCurrentGitHubRepo(): Promise<GitHubRepo | undefined>
     return undefined;
   }
 
-  const remoteUrl = await getRemoteUrl(folder.uri.fsPath);
-  if (!remoteUrl) {
-    return undefined;
-  }
+  return detectGitHubRepo(folder.uri.fsPath);
+}
 
-  const repo = parseGitHubRepo(remoteUrl.url);
-  if (!repo) {
-    return undefined;
-  }
+export async function detectWorkspaceGitHubRepos(): Promise<GitHubRepo[]> {
+  const folders = vscode.workspace.workspaceFolders ?? [];
+  const repos = await Promise.all(
+    folders.map((folder) => detectGitHubRepo(folder.uri.fsPath))
+  );
 
-  return {
-    ...repo,
-    remoteName: remoteUrl.remoteName,
-    workspacePath: folder.uri.fsPath
-  };
+  return repos.filter((repo): repo is GitHubRepo => repo !== undefined);
 }
 
 function getPrimaryWorkspaceFolder(): vscode.WorkspaceFolder | undefined {
@@ -62,6 +57,24 @@ async function getRemoteUrl(cwd: string): Promise<{ remoteName: string; url: str
   }
 
   return undefined;
+}
+
+async function detectGitHubRepo(workspacePath: string): Promise<GitHubRepo | undefined> {
+  const remoteUrl = await getRemoteUrl(workspacePath);
+  if (!remoteUrl) {
+    return undefined;
+  }
+
+  const repo = parseGitHubRepo(remoteUrl.url);
+  if (!repo) {
+    return undefined;
+  }
+
+  return {
+    ...repo,
+    remoteName: remoteUrl.remoteName,
+    workspacePath
+  };
 }
 
 export async function checkoutPullRequestBranch(repo: GitHubRepo, pullRequestNumber: number): Promise<string> {

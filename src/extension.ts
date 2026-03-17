@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { PullRequestSummary } from "./github";
-import { checkoutPullRequestBranch } from "./git";
+import { checkoutPullRequestBranch, GitHubRepo } from "./git";
 import { PullRequestTreeDataProvider } from "./prTreeDataProvider";
 import { PullRequestDetailsViewProvider } from "./prDetailsViewProvider";
 
@@ -38,21 +38,22 @@ export function activate(context: vscode.ExtensionContext): void {
       await vscode.authentication.getSession("github", ["repo"], { createIfNone: true });
       await provider.refresh();
     }),
-    vscode.commands.registerCommand("planner.showPullRequestDetails", async (pullRequest: PullRequestSummary) => {
-      detailsProvider.showPullRequest(pullRequest);
-    }),
-    vscode.commands.registerCommand("planner.checkoutPullRequestBranch", async (value: unknown) => {
-      const pullRequest = getPullRequestSummary(value);
-      if (!pullRequest) {
+    vscode.commands.registerCommand("planner.showPullRequestDetails", async (value: unknown) => {
+      const selection = getPullRequestSelection(value);
+      if (!selection) {
         void vscode.window.showErrorMessage("Unable to resolve the selected pull request.");
         return;
       }
 
-      const repo = provider.getCurrentRepo();
-      if (!repo) {
-        void vscode.window.showErrorMessage("No GitHub repository is available for checkout.");
+      detailsProvider.showPullRequest(selection.pullRequest);
+    }),
+    vscode.commands.registerCommand("planner.checkoutPullRequestBranch", async (value: unknown) => {
+      const selection = getPullRequestSelection(value);
+      if (!selection) {
+        void vscode.window.showErrorMessage("Unable to resolve the selected pull request.");
         return;
       }
+      const { pullRequest, repo } = selection;
 
       const confirmation = await vscode.window.showWarningMessage(
         `Fetch and checkout PR #${pullRequest.number} as a local branch in ${repo.name}?`,
@@ -102,15 +103,20 @@ export function activate(context: vscode.ExtensionContext): void {
 
 export function deactivate(): void {}
 
-function getPullRequestSummary(value: unknown): PullRequestSummary | undefined {
+function getPullRequestSelection(value: unknown): { pullRequest: PullRequestSummary; repo: GitHubRepo } | undefined {
   if (!value || typeof value !== "object") {
     return undefined;
   }
 
-  if ("pullRequest" in value) {
-    const node = value as { pullRequest?: PullRequestSummary };
-    return node.pullRequest;
+  if ("pullRequest" in value && "repo" in value) {
+    const node = value as { pullRequest?: PullRequestSummary; repo?: GitHubRepo };
+    if (node.pullRequest && node.repo) {
+      return {
+        pullRequest: node.pullRequest,
+        repo: node.repo
+      };
+    }
   }
 
-  return value as PullRequestSummary;
+  return undefined;
 }
