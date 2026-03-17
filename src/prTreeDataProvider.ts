@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { fetchOpenPullRequests, PullRequestSummary } from "./github";
+import { fetchOpenPullRequests, GitHubRequestError, PullRequestSummary } from "./github";
 import { detectCurrentGitHubRepo, GitHubRepo } from "./git";
 
 type TreeNode = GroupNode | PullRequestNode | MessageNode;
@@ -30,7 +30,9 @@ interface MessageNode {
 
 export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<TreeNode> {
   private readonly onDidChangeTreeDataEmitter = new vscode.EventEmitter<TreeNode | undefined>();
+  private readonly onDidReceiveErrorEmitter = new vscode.EventEmitter<GitHubRequestError>();
   readonly onDidChangeTreeData = this.onDidChangeTreeDataEmitter.event;
+  readonly onDidReceiveError = this.onDidReceiveErrorEmitter.event;
 
   private repo?: GitHubRepo;
   private repoPullRequests: PullRequestSummary[] = [];
@@ -58,6 +60,9 @@ export class PullRequestTreeDataProvider implements vscode.TreeDataProvider<Tree
     } catch (error) {
       this.repoPullRequests = [];
       this.errorMessage = error instanceof Error ? error.message : "Failed to load pull requests.";
+      if (error instanceof GitHubRequestError) {
+        this.onDidReceiveErrorEmitter.fire(error);
+      }
     } finally {
       this.loading = false;
       this.onDidChangeTreeDataEmitter.fire(undefined);
