@@ -1,0 +1,8 @@
+.vscode/**
+.vscode-test/**
+src/**
+.gitignore
+tsconfig.json
+README.md
+CHANGELOG.md
+eslint.config.mjs

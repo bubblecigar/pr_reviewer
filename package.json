@@ -1,0 +1,41 @@
+{
+  "name": "planner",
+  "displayName": "Planner",
+  "description": "A VS Code extension scaffold.",
+  "version": "0.0.1",
+  "publisher": "roywang",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:planner.helloWorld"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "planner.helloWorld",
+        "title": "Planner: Hello World"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext ts",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.90.0",
+    "@types/node": "^20.14.10",
+    "typescript": "^5.5.4",
+    "eslint": "^9.7.0",
+    "@typescript-eslint/parser": "^8.0.0",
+    "@typescript-eslint/eslint-plugin": "^8.0.0",
+    "@vscode/vsce": "^3.0.0"
+  }
+}
